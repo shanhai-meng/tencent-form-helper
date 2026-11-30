@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>孟润好评 · 腾讯文档收集表（本地模拟）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif; background: #f5f7fb; color: #1f2437; }
+  .page-shell { max-width: 680px; margin: 0 auto; }
+  .topbar { background: #fff; box-shadow: 0 1px 4px rgba(15,18,34,.06); padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .topbar .brand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: #171B2E; }
+  .topbar .brand .logo { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, #4E6EF2, #7B5CFF); display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; }
+  .topbar .actions { color: #A6ADBF; font-size: 12px; }
+  .card { background: #fff; border-radius: 14px; margin: 16px 12px; padding: 18px 20px; box-shadow: 0 6px 22px rgba(15,18,34,.07); }
+  .hint-banner { margin: 12px; background: #eef3ff; border: 1px dashed #4E6EF2; border-radius: 10px; padding: 8px 14px; font-size: 12px; color: #4a5b9f; }
+  .q { margin-bottom: 22px; }
+  .q:last-child { margin-bottom: 4px; }
+  .q .title { font-size: 15px; font-weight: 600; margin-bottom: 10px; line-height: 1.5; }
+  .q .title .req { color: #EF4444; font-style: normal; margin-left: 2px; }
+  .q .desc { font-size: 12px; color: #A6ADBF; margin-bottom: 8px; }
+  .q .text-input { width: 100%; max-width: 420px; padding: 9px 12px; font-size: 14px; border: 1px solid #d9deeb; border-radius: 8px; outline: none; }
+  .q .text-input:focus { border-color: #4E6EF2; box-shadow: 0 0 0 3px rgba(78,110,242,.12); }
+  .opts { display: flex; flex-direction: column; gap: 8px; }
+  .opt { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid #d9deeb; border-radius: 999px; cursor: pointer; font-size: 14px; user-select: none; background: #fff; }
+  .opt:hover { border-color: #4E6EF2; background: #f4f6ff; }
+  .opt.selected { border-color: #4E6EF2; background: #eaf0ff; color: #2f4bd8; }
+  .opt input { accent-color: #4E6EF2; }
+  .submit-wrap { padding: 6px 0 26px; text-align: center; }
+  .btn-submit { min-width: 200px; padding: 12px 28px; font-size: 16px; font-weight: 600; color: #fff; border: none; border-radius: 999px; cursor: pointer; background: linear-gradient(135deg, #4E6EF2, #7B5CFF); box-shadow: 0 6px 16px rgba(78,110,242,.35); }
+  .btn-submit:hover { filter: brightness(1.06); }
+  .btn-submit:disabled { opacity: .6; cursor: not-allowed; }
+  .footer { text-align: center; color: #b6bdd0; font-size: 11px; padding-bottom: 30px; }
+  .success-overlay { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; background: rgba(15,18,34,.55); backdrop-filter: blur(4px); z-index: 20; }
+  .success-overlay.show { display: flex; animation: fadeIn .3s ease; }
+  .success-box { background: #fff; border-radius: 18px; padding: 42px 56px; text-align: center; box-shadow: 0 20px 60px rgba(15,18,34,.3); }
+  .success-box .icon { width: 56px; height: 56px; border-radius: 50%; background: #22C55E; color: #fff; font-size: 30px; line-height: 56px; margin: 0 auto 14px; animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
+  .success-box h2 { font-size: 20px; margin-bottom: 6px; }
+  .success-box p { color: #A6ADBF; font-size: 13px; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="page-shell">
+  <div class="topbar">
+    <div class="brand"><span class="logo">表</span><span>孟润好评 · 收集表（本地模拟页，用于引擎测试）</span></div>
+    <div class="actions">分享给好友填写</div>
+  </div>
+
+  <div class="hint-banner">本页仅复刻目标收集表的题干与控件结构，供「腾讯表单助手」在无登录态下验证引擎。真实环境请打开 docs.qq.com 的收集表填写页。</div>
+
+  <form class="card" id="demo-form" novalidate>
+    <!-- 题干含原生单选项结构：单选 -->
+    <div class="q" data-kind="radio">
+      <div class="title">性别<span class="req">*</span></div>
+      <div class="opts" role="radiogroup">
+        <label class="opt"><input type="radio" name="q_gender" value="100" data-opt="100"><span>100</span></label>
+        <label class="opt"><input type="radio" name="q_gender" value="保密" data-opt="保密"><span>保密</span></label>
+      </div>
+    </div>
+
+    <!-- 单行文本 -->
+    <div class="q" data-kind="text">
+      <div class="title">你的年龄<span class="req">*</span></div>
+      <input class="text-input" type="text" name="q_age" data-q="你的年龄" placeholder="请输入年龄" />
+    </div>
+
+    <!-- 单行文本 -->
+    <div class="q" data-kind="text">
+      <div class="title">你的老师和导师名字<span class="req">*</span></div>
+      <input class="text-input" type="text" name="q_teacher" data-q="你的老师和导师名字" placeholder="请输入" />
+    </div>
+
+    <!-- 单行文本 -->
+    <div class="q" data-kind="text">
+      <div class="title">你的签名<span class="req">*</span></div>
+      <input class="text-input" type="text" name="q_sign" data-q="你的签名" placeholder="留下你的签名吧" />
+    </div>
+
+    <!-- 多选：复选框 -->
+    <div class="q" data-kind="checkbox">
+      <div class="title">是否满意<span class="req">*</span></div>
+      <div class="opts">
+        <label class="opt"><input type="checkbox" name="q_sat" value="是" data-opt="是"><span>是</span></label>
+        <label class="opt"><input type="checkbox" name="q_sat" value="否" data-opt="否"><span>否</span></label>
+      </div>
+    </div>
+
+    <div class="q" data-kind="text">
+      <div class="title">附加意见</div>
+      <div class="desc">选填</div>
+      <textarea class="text-input" rows="2" name="q_extra" data-q="附加意见" placeholder="可选"></textarea>
+    </div>
+  </form>
+
+  <div class="submit-wrap">
+    <button type="button" class="btn-submit" id="btn-submit">提交</button>
+  </div>
+  <div class="footer">腾讯文档 · 收集表 · demo</div>
+</div>
+
+<div class="success-overlay" id="qs-success" style="display:none">
+  <div class="success-box">
+    <div class="icon">✓</div>
+    <h2>提交成功</h2>
+    <p>感谢你的填写，已收到你的反馈。</p>
+  </div>
+</div>
+
+<script>
+  (function () {
+    // 模拟提交：把表单换为成功页；统计文本输入触发的 input 事件次数，供测试断言受控输入链路。
+    var inputCounters = {};
+    document.querySelectorAll('.text-input').forEach(function (el) {
+      el.addEventListener('input', function () {
+        inputCounters[el.name] = (inputCounters[el.name] || 0) + 1;
+        if (window.__demoInputCount) window.__demoInputCount[el.name] = inputCounters[el.name];
+      });
+    });
+    window.__demoInputCount = inputCounters;
+
+    document.getElementById('btn-submit').addEventListener('click', function () {
+      var requiredMissing = [];
+      var items = document.querySelectorAll('.q[data-kind]');
+      items.forEach(function (it) {
+        var kind = it.getAttribute('data-kind');
+        if (kind === 'text') {
+          var inp = it.querySelector('input[type="text"], textarea');
+          if (inp && it.querySelector('.req') && !inp.value.trim()) requiredMissing.push(it.querySelector('.title').innerText);
+        } else if (kind === 'radio') {
+          if (it.querySelector('.req') && !it.querySelector('input:checked')) requiredMissing.push(it.querySelector('.title').innerText);
+        } else if (kind === 'checkbox') {
+          if (it.querySelector('.req') && !it.querySelector('input:checked')) requiredMissing.push(it.querySelector('.title').innerText);
+        }
+      });
+      if (requiredMissing.length) {
+        window.__demoSubmitError = requiredMissing;
+        alert('存在未填写的必填项：' + requiredMissing.join('、'));
+        return;
+      }
+      window.__demoSubmitted = true;
+      document.getElementById('qs-success').style.display = 'flex';
+      document.getElementById('qs-success').classList.add('show');
+      document.querySelector('.card').style.display = 'none';
+      document.getElementById('btn-submit').disabled = true;
+    });
+
+    // 选项点击态
+    document.querySelectorAll('.opt').forEach(function (lab) {
+      lab.addEventListener('click', function () {
+        var group = lab.parentElement;
+        if (lab.querySelector('input[type="radio"]')) {
+          group.querySelectorAll('.opt').forEach(function (o) { o.classList.remove('selected'); });
+          lab.classList.add('selected');
+        } else {
+          lab.classList.toggle('selected');
+        }
+      });
+    });
+  })();
+</script>
+</body>
+</html>
