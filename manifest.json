@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "腾讯表单助手",
   "short_name": "表单助手",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "预填题库、在腾讯文档收集表上按题干自动匹配并拟人化填写提交。仅用于本人有权填写/测试的表单。",
   "minimum_chrome_version": "111",
   "icons": {
@@ -19,7 +19,7 @@
       "128": "icons/icon128.png"
     }
   },
-  "permissions": ["storage", "activeTab", "debugger", "scripting", "downloads", "unlimitedStorage"],
+  "permissions": ["storage", "activeTab", "debugger", "scripting", "downloads", "unlimitedStorage", "alarms"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "src/background.js"

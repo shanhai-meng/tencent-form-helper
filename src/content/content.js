@@ -232,8 +232,31 @@
       toPopup(payload);
     } else if (payload.type === 'progress' || payload.type === 'typing' || payload.type === 'probed') {
       toPopup(payload);
+    } else if (payload.type === 'schedule-reload-armed') {
+      armScheduledReload(Number(payload.at) || Date.now());
     }
   });
+
+  /* ---------- 定时「强制刷新」兜底（background chrome.alarms） ----------
+   * 页面被浏览器后台节流/冻结时，引擎自己的定时器可能到点不触发、无法自行刷新；
+   * 引擎到点后会通过这里通知 background 设 alarm，由 background 强制检查并 reload 本标签页。 */
+  function armScheduledReload(at) {
+    try {
+      if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) return;
+      chrome.runtime.sendMessage({ type: 'tf-schedule-arm', at: at }).catch(function () {});
+    } catch (e) {}
+  }
+  function clearScheduledReload() {
+    try {
+      try { window.sessionStorage.removeItem(SCHED_KEY); } catch (e0) {}
+      if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+        chrome.runtime.sendMessage({ type: 'tf-schedule-cancel' }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function hasScheduledPending() {
+    try { return !!window.sessionStorage.getItem(SCHED_KEY); } catch (e) { return false; }
+  }
 
   /* ---------- 来自 popup / service worker 的消息 ---------- */
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
@@ -247,8 +270,13 @@
           break;
         case 'abort':
           toMain({ type: 'abort' });
+          clearScheduledReload(); // 中止任务时撤销强制刷新兜底与刷新待办，避免稍后被误刷新续填
           sendResponse({ ok: true });
           break;
+        case 'tf-sched-ping':
+          // background 到点检查：本页是否仍挂着未消费的刷新待办（= 引擎没能自行刷新）
+          sendResponse({ hasPending: hasScheduledPending() });
+          return false;
         case 'probe':
           toMain({ type: 'probe' });
           sendResponse({ ok: true });

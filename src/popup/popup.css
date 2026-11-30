@@ -599,6 +599,7 @@ html, body {
   color: var(--text-sub);
   font-size: 11px;
 }
+.log-header-actions { display: flex; gap: 8px; align-items: center; }
 .btn-text {
   background: transparent;
   border: none;

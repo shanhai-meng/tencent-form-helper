@@ -49,6 +49,7 @@
     btnAddItem: $('btn-add-item'),
     btnSync: $('btn-sync-from-page'),
     btnClearLog: $('btn-clear-log'),
+    btnCopyLog: $('btn-copy-log'),
     btnRefreshIntel: $('btn-refresh-intel'),
     btnCopyReport: $('btn-copy-report'),
     btnSnapshot: $('btn-snapshot'),
@@ -1362,6 +1363,17 @@
 
     els.btnStart.addEventListener('click', startFill);
     els.btnAbort.addEventListener('click', abortFill);
+    if (els.btnCopyLog) {
+      els.btnCopyLog.addEventListener('click', function () {
+        if (!state.logs || !state.logs.length) { toast('暂无日志可复制'); return; }
+        var text = state.logs.map(function (l) {
+          return '[' + formatTime(l.t) + '][' + String(l.level || 'info').toUpperCase() + '] ' + String(l.msg || '');
+        }).join('\n');
+        copyText(text).then(function (ok) {
+          toast(ok ? '已复制 ' + state.logs.length + ' 条日志' : '复制失败，请手动选择日志复制');
+        });
+      });
+    }
     els.btnClearLog.addEventListener('click', function () {
       Storage.clearLogs();
       state.logs = [];

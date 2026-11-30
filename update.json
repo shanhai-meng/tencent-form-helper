@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
-  "notes": "新增：版本更新检测、定时到点刷新、自动关闭「收集暂未开始」弹窗、开填前自动点「再填一份」",
+  "version": "1.1.1",
+  "notes": "修复：防止误点顶部「统计」跳页；运行日志支持一键复制；定时到点强制刷新兜底（后台节流/页面冻结也能到点刷新续填）",
   "url": "https://github.com/shanhai-meng/tencent-form-helper/releases"
 }

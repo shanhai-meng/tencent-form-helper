@@ -301,6 +301,45 @@
     } catch (e) { return null; }
   }
 
+  // CDP 坐标点击安全校验：确认该坐标命中的最顶层元素确实是目标（或其内部）。
+  // 收集表页顶部有「填写 / 统计 / 设置」tab 栏等悬浮元素：若目标中心坐标被它遮挡，
+  // 直接按坐标点击会命中 tab 导致页面跳转（如误跳“统计”）。
+  function hitTestOk(el, x, y) {
+    var hit = null;
+    try { hit = document.elementFromPoint(x, y); } catch (e) { return false; }
+    if (!hit) return false;
+    if (hit === el) return true;
+    try { if (el.contains(hit) || hit.contains(el)) return true; } catch (e) {}
+    return false;
+  }
+
+  // 在目标元素可视区域内找一个“确实命中目标本体”的点击点；全部被遮挡时返回 null
+  function safeClickPoint(el) {
+    var r = null;
+    try { r = el.getBoundingClientRect(); } catch (e) { return null; }
+    if (!r || (r.width <= 0 && r.height <= 0)) return null;
+    var pts = [
+      [r.left + r.width / 2, r.top + r.height / 2],
+      [r.left + r.width * 0.3, r.top + r.height / 2],
+      [r.left + r.width * 0.7, r.top + r.height / 2],
+      [r.left + r.width / 2, r.top + r.height * 0.3],
+      [r.left + r.width / 2, r.top + r.height * 0.7],
+      [r.left + r.width * 0.2, r.top + r.height * 0.2],
+      [r.left + r.width * 0.8, r.top + r.height * 0.8],
+      [r.left + r.width * 0.1, r.top + r.height * 0.5],
+      [r.left + r.width * 0.9, r.top + r.height * 0.5]
+    ];
+    for (var i = 0; i < pts.length; i++) {
+      var x = pts[i][0], y = pts[i][1];
+      if (x < 0 || y < 0) continue;
+      try {
+        if (x > (window.innerWidth || 0) || y > (window.innerHeight || 0)) continue;
+      } catch (e) {}
+      if (hitTestOk(el, x, y)) return { x: x, y: y };
+    }
+    return null;
+  }
+
   function requestTrustedClick(x, y, timeoutMs) {
     return new Promise(function (resolve) {
       var id = 'cc' + Date.now().toString(36) + (++_clickSeq);
@@ -469,22 +508,31 @@
     }
     if (optionStateNow(block, fresh, want)) return true;
     var tries = clickNodesOf(fresh);
+    var pollMs = fastMode ? 50 : 150;
+    var capMs = fastMode ? 800 : 3000;
     for (var i = 0; i < tries.length; i++) {
       var node = tries[i];
       if (node !== fresh && !isElVisible(node)) continue;
       try { node.scrollIntoView({ behavior: fastMode ? 'auto' : 'smooth', block: 'center' }); } catch (e) {}
       await sleep(fastMode ? 20 : 300);
-      var c = elementClientCenter(node);
-      if (!c) continue;
-      if (!(await requestTrustedClick(c.x, c.y, 6000))) continue;
+      // 坐标必须确实命中选项本体：被顶部 tab 栏等悬浮元素遮挡时绝不按坐标点击（防止误点跳页）
+      var safe = safeClickPoint(node);
+      if (!safe) continue;
+      if (!(await requestTrustedClick(safe.x, safe.y, 6000))) continue;
       var waited = 0;
-      var pollMs = fastMode ? 50 : 150;
-      var capMs = fastMode ? 800 : 3000;
       while (waited < capMs) {
         await sleep(pollMs);
         if (optionStateNow(block, fresh, want)) return true;
         waited += pollMs;
       }
+    }
+    // 全部候选节点都被遮挡或 CDP 通道不可用：退回合成 click（直接点在节点上，不会误点遮挡元素）
+    try { fresh.click(); } catch (e) { return false; }
+    var waited2 = 0;
+    while (waited2 < capMs) {
+      await sleep(pollMs);
+      if (optionStateNow(block, fresh, want)) return true;
+      waited2 += pollMs;
     }
     return false;
   }
@@ -1120,11 +1168,11 @@
 
   // 点按钮：优先 CDP 可信真实点击（页面可能校验 isTrusted），失败再退回合成 click
   function clickTrustedBest(el) {
-    var pt = null;
-    try { pt = elementClientCenter(el); } catch (e) {}
-    if (pt) {
+    var safe = null;
+    try { safe = safeClickPoint(el); } catch (e) {}
+    if (safe) {
       try {
-        requestTrustedClick(pt.x, pt.y, 2000).then(function (ok) {
+        requestTrustedClick(safe.x, safe.y, 2000).then(function (ok) {
           if (!ok) { try { el.click(); } catch (e2) {} }
         }).catch(function () { try { el.click(); } catch (e2) {} });
         return true;
@@ -1372,9 +1420,10 @@
     if (!el) return false;
     try { el.scrollIntoView({ behavior: 'auto', block: 'center' }); } catch (e) {}
     await sleep(fastMode ? 15 : 250);
-    var pt = elementClientCenter(el);
     var clicked = false;
-    if (pt) clicked = await requestTrustedClick(pt.x, pt.y, 2500);
+    // 坐标须确实命中目标本体（防被顶部 tab 栏等遮挡时误点），否则退回合成 click
+    var safe = safeClickPoint(el);
+    if (safe) clicked = await requestTrustedClick(safe.x, safe.y, 2500);
     if (!clicked) {
       try { el.click(); clicked = true; } catch (e) { clicked = false; }
     }
@@ -2065,7 +2114,13 @@
           this.log('info', '定时已生效：' + whenDesc + ' 自动开始填写' +
             (options.scheduleReload ? '（到点会先刷新页面，刷新后自动接着填）' : '') +
             (wait > 0 ? '（还需等待约 ' + waitMin + ' 分钟，请保持本页打开）' : '（立即开始）'));
-          await sleep(wait, signal);
+          // 小步等待并对照真实时钟：后台标签页的 timer 可能被浏览器节流，
+          // 一次长 sleep 可能拖到很晚才醒；每 2 秒核对一次到点即继续
+          var schedDeadline = Date.now() + wait;
+          while (Date.now() < schedDeadline) {
+            var schedStep = Math.max(100, Math.min(2000, schedDeadline - Date.now()));
+            await sleep(schedStep, signal);
+          }
           // 「到点先刷新页面」：刷新会销毁当前引擎实例，所以先把“待办”写进 sessionStorage，
           // 刷新后由新页面的 content 脚本取出并自动下发开始指令，接着完成填写。
           if (options.scheduleReload) {
@@ -2089,6 +2144,9 @@
             }
             if (saved) {
               this.log('info', '定时时间到：按设置先刷新页面，刷新完成后自动开始填写');
+              // 登记“强制刷新兜底”：若本页被浏览器后台节流/冻结而没能自己刷新，
+              // background 会在到点几秒后检查本标签页并强制 reload（刷新后自动续填）
+              this.emit({ type: 'schedule-reload-armed', at: Date.now() });
               setTimeout(function () {
                 try { window.location.reload(); }
                 catch (e3) { try { window.location.href = window.location.href; } catch (e4) {} }
@@ -2445,7 +2503,7 @@
             self.log('info', '「' + b.titleRaw + '」按附件式上传处理（点击“添加图片/上传”，后台注入所选文件）');
             try { trig.scrollIntoView({ behavior: fastMode ? 'auto' : 'smooth', block: 'center' }); } catch (e) {}
             await sleep(randRange(fastMode ? [0.15, 0.3] : [0.4, 0.9]), signal);
-            var pt = elementClientCenter(trig);
+            var pt = safeClickPoint(trig) || elementClientCenter(trig);
             if (!pt) {
               self.log('warn', '「' + b.titleRaw + '」无法定位“添加图片/上传”入口的位置');
               return false;
@@ -2754,7 +2812,7 @@
         try { btn.scrollIntoView({ behavior: 'auto', block: 'center' }); } catch (e) {}
         await sleep(randRange(fastMode ? [0.01, 0.02] : [0.08, 0.2]), signal);
 
-        var submitPt = elementClientCenter(btn);
+        var submitPt = safeClickPoint(btn);
         var submitCdp = false;
         if (submitPt) {
           submitCdp = await requestTrustedClick(submitPt.x, submitPt.y, 2500);
@@ -2787,7 +2845,7 @@
             var cText = (confirmBtn.innerText || confirmBtn.textContent || '').replace(/\s+/g, '') || '确认';
             self.log('info', '检测到二次确认，第 ' + confirmTries + ' 次点击「' + cText + '」' +
               (confirmTries > 1 ? '（弹窗未关闭，自动重试）' : ''));
-            var cPt = elementClientCenter(confirmBtn);
+            var cPt = safeClickPoint(confirmBtn);
             var cCdp = false;
             if (cPt) cCdp = await requestTrustedClick(cPt.x, cPt.y, 2500);
             if (!cCdp) {
@@ -2888,7 +2946,7 @@
               if (!btnH) { healed = 'no-button'; break; }
               try { btnH.scrollIntoView({ behavior: 'auto', block: 'center' }); } catch (e) {}
               await sleep(randRange(fastMode ? [0.01, 0.02] : [0.1, 0.2]), signal);
-              var ptH = elementClientCenter(btnH);
+              var ptH = safeClickPoint(btnH);
               var okH = false;
               if (ptH) okH = await requestTrustedClick(ptH.x, ptH.y, 2500);
               if (!okH) {
@@ -2905,7 +2963,7 @@
                 if (confH) {
                   seenConfH = true;
                   goneH = 0;
-                  var cp2 = elementClientCenter(confH);
+                  var cp2 = safeClickPoint(confH);
                   var cok2 = false;
                   if (cp2) cok2 = await requestTrustedClick(cp2.x, cp2.y, 2500);
                   if (!cok2) { try { confH.click(); } catch (e) {} }

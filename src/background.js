@@ -372,7 +372,45 @@
       return true; // async sendResponse
     }
 
+    if (msg.type === 'tf-schedule-arm') {
+      // 引擎到点准备刷新：登记“强制刷新兜底”。页面被后台节流/冻结而没能自行刷新时，
+      // alarm 到点后由这里强制 reload（刷新后 sessionStorage 待办自动续填）
+      var armTab = sender && sender.tab && sender.tab.id;
+      if (armTab != null) {
+        var armAt = Number(msg.at) || Date.now();
+        chrome.storage.local.set({ tfSchedReload: { tabId: armTab, at: armAt } });
+        try { chrome.alarms.create('tf-sched-reload', { when: armAt + 8000 }); } catch (e) {}
+      }
+      sendResponse({ ok: true });
+      return false;
+    }
+
+    if (msg.type === 'tf-schedule-cancel') {
+      try { chrome.alarms.clear('tf-sched-reload'); } catch (e) {}
+      chrome.storage.local.remove('tfSchedReload');
+      sendResponse({ ok: true });
+      return false;
+    }
+
     return false;
+  });
+
+  // 定时强制刷新兜底：到点后检查目标标签页，若其刷新待办仍未消费（= 引擎没能自行刷新）则强制 reload
+  chrome.alarms.onAlarm.addListener(function (alarm) {
+    if (!alarm || alarm.name !== 'tf-sched-reload') return;
+    chrome.storage.local.get('tfSchedReload', function (got) {
+      var rec = got && got.tfSchedReload;
+      chrome.storage.local.remove('tfSchedReload');
+      if (!rec || rec.tabId == null) return;
+      chrome.tabs.get(rec.tabId, function (tab) {
+        if (chrome.runtime.lastError || !tab) return;
+        chrome.tabs.sendMessage(rec.tabId, { type: 'tf-sched-ping' }, function (resp) {
+          if (chrome.runtime.lastError) resp = null;
+          if (resp && resp.hasPending === false) return; // 页面已自行刷新过（待办已消费），不打扰
+          try { chrome.tabs.reload(rec.tabId, {}); } catch (e) {}
+        });
+      });
+    });
   });
 
   // 开发期便捷：popup 点击「应用更新并重试」→ 扩展重载完成后自动刷新目标表单页
