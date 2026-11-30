@@ -1216,6 +1216,38 @@
     return true;
   }
 
+  // 写「刷新续填」待办并刷新页面（scheduleSkipWait=true：刷新后的那一轮不再重算定时等待）。
+  // 页面只在加载时读取收集开始状态：到点后页面仍可能显示旧的「收集暂未开始」，
+  // 唯一可靠的更新方式就是整页刷新，刷新后由 content 取待办自动接着填。
+  function armReloadAndRefresh(profileData, options, logFn) {
+    var reloadOptions = {};
+    try { reloadOptions = JSON.parse(JSON.stringify(options || {})); } catch (e0) { reloadOptions = {}; }
+    reloadOptions.scheduleSkipWait = true;
+    var pending = { ts: Date.now(), options: reloadOptions, profileId: (profileData && profileData.id) || '', profile: null };
+    var saved = false;
+    try {
+      try { pending.profile = JSON.parse(JSON.stringify(profileData || null)); } catch (e1) { pending.profile = null; }
+      window.sessionStorage.setItem(SCHEDULED_START_KEY, JSON.stringify(pending));
+      saved = true;
+    } catch (e) {
+      // 档案含大图超出 sessionStorage 限额：退化成只记 id，刷新后重新读档案
+      try {
+        pending.profile = null;
+        window.sessionStorage.setItem(SCHEDULED_START_KEY, JSON.stringify(pending));
+        saved = true;
+      } catch (e2) {}
+    }
+    if (saved) {
+      try { Engine.emit({ type: 'schedule-reload-armed', at: Date.now() }); } catch (e3) {}
+      if (logFn) logFn('info', '已登记刷新续填待办，正在刷新页面…');
+      setTimeout(function () {
+        try { window.location.reload(); }
+        catch (e4) { try { window.location.href = window.location.href; } catch (e5) {} }
+      }, 400);
+    }
+    return saved;
+  }
+
   // 是否处于「收集暂未开始」状态：弹窗 / 底部 disabled 的「收集暂未开始」提交位 / 页面提示
   function collectNotStartedText() {
     var modal = queryNotStartedModal();
@@ -2145,33 +2177,11 @@
           // 「到点先刷新页面」：刷新会销毁当前引擎实例，所以先把“待办”写进 sessionStorage，
           // 刷新后由新页面的 content 脚本取出并自动下发开始指令，接着完成填写。
           if (options.scheduleReload) {
-            // 刷新后由新页面接着填，那一轮已经到点：options 里打标记，避免新引擎重算定时被顺延到次日
-            var reloadOptions = {};
-            try { reloadOptions = JSON.parse(JSON.stringify(options || {})); } catch (e0) { reloadOptions = {}; }
-            reloadOptions.scheduleSkipWait = true;
-            var pending = { ts: Date.now(), options: reloadOptions, profileId: (profile && profile.id) || '', profile: null };
-            var saved = false;
-            try {
-              try { pending.profile = JSON.parse(JSON.stringify(profile || null)); } catch (e1) { pending.profile = null; }
-              window.sessionStorage.setItem(SCHEDULED_START_KEY, JSON.stringify(pending));
-              saved = true;
-            } catch (e) {
-              // 档案里带图片 base64 时可能超出 sessionStorage 限额：退化成只记 id，刷新后重新读档案
-              try {
-                pending.profile = null;
-                window.sessionStorage.setItem(SCHEDULED_START_KEY, JSON.stringify(pending));
-                saved = true;
-              } catch (e2) {}
-            }
+            // 刷新后由新页面接着填，那一轮已经到点：options 里打 scheduleSkipWait 标记，
+            // 避免新引擎重算定时被顺延到次日；同时登记 background 强制刷新兜底
+            var saved = armReloadAndRefresh(profile, options, self.log);
             if (saved) {
               this.log('info', '定时时间到：按设置先刷新页面，刷新完成后自动开始填写');
-              // 登记“强制刷新兜底”：若本页被浏览器后台节流/冻结而没能自己刷新，
-              // background 会在到点几秒后检查本标签页并强制 reload（刷新后自动续填）
-              this.emit({ type: 'schedule-reload-armed', at: Date.now() });
-              setTimeout(function () {
-                try { window.location.reload(); }
-                catch (e3) { try { window.location.href = window.location.href; } catch (e4) {} }
-              }, 400);
               return; // 本实例到此为止，填写交给刷新后的页面
             }
             this.log('warn', '「到点先刷新页面」登记待办失败（存储不可用），本次改为刷新前直接填写');
@@ -2241,16 +2251,37 @@
           else self.log('warn', '自动切回「填写」标签失败，请手动切回填写页后重试');
         }
 
-        // 「收集暂未开始」：先关掉提示弹窗，并等收集真正开始
-        // （未开始时题目只读、提交位是 disabled 的「收集暂未开始」，填完也提交不了）
+        // 「收集暂未开始」：先关掉提示弹窗，并等收集真正开始。
+        // 页面只在加载时读取收集状态（之后不会自动更新），所以等几秒仍是“未开始”
+        // 就整页刷新拉取最新状态（刷新后自动续填），循环直到开始或达到刷新次数上限。
         var nsText = collectNotStartedText();
         if (nsText) {
           dismissNotStartedModal(function (lv, m) { self.log(lv, m); });
+          var NS_REFRESH_MAX = 20;
+          var nsCount = { n: 0, ts: 0 };
+          try {
+            var nsRaw = JSON.parse(window.sessionStorage.getItem('tf_ns_refresh_count') || 'null');
+            if (nsRaw && nsRaw.n && (Date.now() - (Number(nsRaw.ts) || 0)) < 15 * 60 * 1000) nsCount = nsRaw;
+          } catch (eNs) {}
           var startedOk = false;
-          for (var nsw = 0; nsw < 20; nsw++) { // 最多等约 60 秒
+          for (var nsw = 0; nsw < 20; nsw++) { // 每轮 3 秒；约 9 秒仍未开始则刷新页面
             await sleep(3000, signal);
             if (!collectNotStartedText()) { startedOk = true; break; }
             dismissNotStartedModal(function (lv, m) { self.log(lv, m); });
+            if (nsw === 2) {
+              if (nsCount.n >= NS_REFRESH_MAX) {
+                self.setPhase('paused', {
+                  reason: '本次收集暂未开始（' + nsText + '），已自动刷新 ' + nsCount.n + ' 次仍未开始，请核对收集的开始时间设置'
+                });
+                self.log('warn', '收集长时间未开始，已停止等待');
+                return;
+              }
+              nsCount.n++; nsCount.ts = Date.now();
+              try { window.sessionStorage.setItem('tf_ns_refresh_count', JSON.stringify(nsCount)); } catch (eNs2) {}
+              self.log('info', '收集显示未开始，但页面状态可能未自动更新，刷新页面拉取最新状态（第 ' + nsCount.n + ' 次）');
+              if (armReloadAndRefresh(profile, options, self.log)) return; // 刷新后续填交给新页面
+              // 待办写入失败（存储不可用）时退化为纯等待
+            }
             if (nsw % 4 === 3) self.log('info', '收集尚未开始，已等待约 ' + ((nsw + 1) * 3) + ' 秒…');
           }
           if (!startedOk) {
@@ -2260,6 +2291,7 @@
             self.log('warn', '收集暂未开始，已停止本次填写');
             return;
           }
+          try { window.sessionStorage.removeItem('tf_ns_refresh_count'); } catch (eNs3) {}
           self.log('info', '收集已开始，继续填写');
         }
 
