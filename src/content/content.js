@@ -311,6 +311,7 @@
 
   /* ---------- 定时「到点先刷新页面」：刷新后自动接着填写 ---------- */
   var SCHED_KEY = 'tf_scheduled_start';
+  var SCHED_ROUTE_RETRY_KEY = 'tf_sched_route_retry';
   var SCHED_TTL = 30 * 60 * 1000; // 待办有效期：避免陈旧任务在后续手动刷新时被误触发
 
   function takeScheduledStart() {
@@ -372,10 +373,44 @@
   }
 
   function checkScheduledStart() {
-    var data = takeScheduledStart();
-    if (!data) return;
-    // 等表单（SPA）与两侧脚本都初始化完成后再下发开始指令
-    setTimeout(function () { runScheduledStart(data); }, 1800);
+    // 只读待办（不消费）：要先确保回到填写路由，否则可能在「统计/结果」页上开始填写
+    var raw = null;
+    try { raw = window.sessionStorage.getItem(SCHED_KEY); } catch (e) { return; }
+    if (!raw) return;
+    var data = null;
+    try { data = JSON.parse(raw); } catch (e) {
+      try { window.sessionStorage.removeItem(SCHED_KEY); } catch (e0) {}
+      return;
+    }
+    if (!data || !data.options || Date.now() - (Number(data.ts) || 0) > SCHED_TTL) {
+      try { window.sessionStorage.removeItem(SCHED_KEY); } catch (e1) {}
+      return;
+    }
+
+    function consumeAndRun() {
+      takeScheduledStart(); // 此时才真正消费，保证只自动填一次
+      try { window.sessionStorage.removeItem(SCHED_ROUTE_RETRY_KEY); } catch (e2) {}
+      // 等表单（SPA）与两侧脚本都初始化完成后再下发开始指令
+      setTimeout(function () { runScheduledStart(data); }, 1800);
+    }
+
+    // 刷新后页面可能恢复在「统计/结果」等其他路由（如 #/result）：这些页面上题目只读、
+    // 没有「再填一份」也没有提交按钮，直接开填只会全部失败。先切回填写路由再消费待办。
+    var onFill = function () { return String(window.location.hash || '').indexOf('#/fill') >= 0; };
+    if (onFill()) return consumeAndRun();
+
+    var retries = 0;
+    try { retries = Number(window.sessionStorage.getItem(SCHED_ROUTE_RETRY_KEY)) || 0; } catch (e3) {}
+    if (retries >= 2) return consumeAndRun(); // 路由切换反复失败：按原流程尽力而为（引擎内还有 tab 切换兜底），避免无限刷新
+    try { window.sessionStorage.setItem(SCHED_ROUTE_RETRY_KEY, String(retries + 1)); } catch (e4) {}
+
+    logEntry('info', '刷新后停在其他页面（' + (window.location.hash || '结果页') + '），正在切回填写页…');
+    try { window.location.hash = '#/fill'; } catch (e5) {}
+    setTimeout(function () {
+      if (onFill()) return consumeAndRun();
+      // SPA 没响应 hash 变化：整页刷新（待办仍在 sessionStorage，刷新后重走本流程，hash 已是 #/fill）
+      try { window.location.reload(); } catch (e6) { consumeAndRun(); }
+    }, 2000);
   }
 
   // 引擎就绪后自动探测一次，便于 popup 打开时立即显示当前页面题目
