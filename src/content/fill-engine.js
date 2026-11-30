@@ -1558,6 +1558,27 @@
     return false;
   }
 
+  // 是否停在「统计/设置」等非填写页：页头 tab 栏里「填写」未选中、且其他 tab 被选中。
+  // 刷新后页面可能恢复在上次离开的 tab（如统计），此时题目渲染不出来，必须先切回「填写」。
+  // 返回需要点击的「填写」tab 元素；已在填写页或无 tab 栏时返回 null。
+  function needsSwitchToFillTab() {
+    var tabs = null;
+    try { tabs = document.querySelectorAll('[role="tab"]'); } catch (e) { return null; }
+    if (!tabs || !tabs.length) return null;
+    var fillEl = null, fillSelected = false, otherSelected = false;
+    for (var i = 0; i < tabs.length; i++) {
+      var el = tabs[i];
+      if (!el || !isVisibleEl(el)) continue;
+      var t = elText(el).replace(/\s+/g, '');
+      if (!t || t.length > 6) continue;
+      var sel = false;
+      try { sel = el.getAttribute('aria-selected') === 'true'; } catch (e0) {}
+      if (/^填写$/.test(t)) { fillEl = el; fillSelected = sel; }
+      else if (sel) otherSelected = true;
+    }
+    return (fillEl && !fillSelected && otherSelected) ? fillEl : null;
+  }
+
   /* ---------- 页面探测 ---------- */
   // 题干文本：优先取 title 容器里真正的题干（跳过 [多选] 等角标）
   function questionTitleText(block) {
@@ -2198,9 +2219,27 @@
                   '可能按钮被安全策略拦截、或已达表单可填次数上限。请人工查看页面并点击「再填一份」后继续'
               });
               return;
-              return;
             }
           }
+
+        // 刷新后可能停在上次离开的「统计/设置」页（题目渲染不出来）：自动切回「填写」tab
+        var fillTab = null;
+        try { fillTab = needsSwitchToFillTab(); } catch (eTab) { fillTab = null; }
+        if (fillTab) {
+          self.log('info', '检测到当前不在填写页（统计/设置页），自动切回「填写」');
+          var switched = false;
+          for (var sw = 0; sw < 3; sw++) {
+            var swOk = false;
+            try { swOk = await clickByPoint(fillTab); } catch (eSw) { swOk = false; }
+            await sleep(fastMode ? 150 : 600, signal);
+            var remain = null;
+            try { remain = needsSwitchToFillTab(); } catch (eSw2) { remain = null; }
+            if (!remain) { switched = true; break; }
+            if (!swOk) fillTab = remain;
+          }
+          if (switched) self.log('info', '已切回「填写」页，继续填写');
+          else self.log('warn', '自动切回「填写」标签失败，请手动切回填写页后重试');
+        }
 
         // 「收集暂未开始」：先关掉提示弹窗，并等收集真正开始
         // （未开始时题目只读、提交位是 disabled 的「收集暂未开始」，填完也提交不了）

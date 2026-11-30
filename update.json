@@ -1,5 +1,5 @@
 {
-  "version": "1.1.1",
-  "notes": "修复：防止误点顶部「统计」跳页；运行日志支持一键复制；定时到点强制刷新兜底（后台节流/页面冻结也能到点刷新续填）",
+  "version": "1.1.2",
+  "notes": "修复：刷新后自动切回填写页（统计/设置页也能继续）；更新源空值自动回落内置 GitHub 地址，无需手动填写",
   "url": "https://github.com/shanhai-meng/tencent-form-helper/releases"
 }

@@ -170,7 +170,14 @@
   }
 
   /* ---------- 拟人化参数与定时 ---------- */
-  function getOptions() { return getSync(SYNC.options).then(function (v) { return Object.assign({}, defaultOptions, v || {}); }); }
+  function getOptions() {
+    return getSync(SYNC.options).then(function (v) {
+      var merged = Object.assign({}, defaultOptions, v || {});
+      // 旧版本曾把空更新源写入存储：空值回落到内置默认更新源（GitHub raw），保证自动检查始终可用
+      if (!merged.updateCheckUrl) merged.updateCheckUrl = defaultOptions.updateCheckUrl;
+      return merged;
+    });
+  }
   function saveOptions(o) { return setSync(SYNC.options, o || {}); }
 
   /* ---------- 运行状态（local） ---------- */
