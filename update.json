@@ -1,5 +1,5 @@
 {
-  "version": "1.1.4",
-  "notes": "修复：收集开始时间到点后页面仍显示「暂未开始」——等待约 9 秒仍无效会自动刷新页面拉取最新状态并继续填写（最多 20 次），不再卡在等待",
+  "version": "1.1.5",
+  "notes": "新增：定时支持 0.1 秒级精度——时刻（HH:MM:SS）旁可叠加毫秒偏移（+ms），等待循环收紧到 100ms 步长；毫秒级精度需页面保持前台",
   "url": "https://github.com/shanhai-meng/tencent-form-helper/releases"
 }

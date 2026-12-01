@@ -116,9 +116,10 @@
           <span class="toggle-track"></span>
           <span class="toggle-label">定时开始</span>
         </label>
-        <input type="time" id="schedule-time" value="09:30" />
+        <input type="time" id="schedule-time" value="09:30" step="1" />
+        <span class="range-unit">+<input type="number" id="schedule-ms" min="0" max="999" step="100" value="0" class="ms-input" />ms</span>
       </div>
-      <div class="param-default">开启后可在右侧设置时刻。到点自动开始；若当日时刻刚过（5 分钟内）会立即执行，已过较久才顺延至次日同一时刻</div>
+      <div class="param-default">开启后可在右侧设置时刻（HH:MM:SS），再叠加毫秒偏移实现 0.1 秒级精度（如 +300ms＝该时刻后 0.3 秒）。到点自动开始；若当日时刻刚过（5 分钟内）会立即执行，已过较久才顺延至次日同一时刻。注意：毫秒级精度需页面保持前台可见（后台页会被浏览器节流到约 1 秒）</div>
 
       <div class="schedule-row">
         <label class="toggle">

@@ -39,6 +39,7 @@
     scheduleEnabled: $('schedule-enabled'),
     scheduleTime: $('schedule-time'),
     scheduleReload: $('schedule-reload'),
+    scheduleMs: $('schedule-ms'),
     autoSubmit: $('auto-submit'),
     loopCount: $('loop-count'),
     btnStart: $('btn-start'),
@@ -458,6 +459,8 @@
     els.scheduleEnabled.checked = !!o.scheduleEnabled;
     els.scheduleTime.value = o.scheduleTime || '09:30';
     els.scheduleTime.disabled = !o.scheduleEnabled;
+    els.scheduleMs.value = String(Math.max(0, Math.min(999, parseInt(o.scheduleTimeMs, 10) || 0)));
+    els.scheduleMs.disabled = !o.scheduleEnabled;
     els.scheduleReload.checked = !!o.scheduleReload;
     els.scheduleReload.disabled = !o.scheduleEnabled; // 未开定时时该开关无意义
     els.autoSubmit.checked = o.autoSubmit !== false;
@@ -648,6 +651,8 @@
     o.scheduleTime = els.scheduleTime.value || '09:30';
     // 开关与时间输入联动：开启后可设置时间，关闭后禁用（修复开启定时后时间框仍不可输入）
     els.scheduleTime.disabled = !o.scheduleEnabled;
+    o.scheduleTimeMs = Math.max(0, Math.min(999, parseInt(els.scheduleMs.value, 10) || 0));
+    els.scheduleMs.disabled = !o.scheduleEnabled; // 定时关闭时毫秒偏移一并禁用
     o.scheduleReload = els.scheduleReload.checked;
     els.scheduleReload.disabled = !o.scheduleEnabled; // 定时关闭时“到点刷新”一并禁用
     o.autoSubmit = els.autoSubmit.checked;

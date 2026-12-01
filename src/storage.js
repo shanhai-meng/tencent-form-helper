@@ -59,6 +59,7 @@
     scheduleReload: false, // 定时到点后先刷新当前页面，页面重新加载完成再自动开始填写（仅对定时开始生效）
     autoSubmit: true, // 是否填写完成后自动提交（false 时引擎填完即暂停，由人工提交）
     loopCount: 1,     // 循环份数：1=只填 1 份；N>1＝每份提交成功后自动点「再填一份」再填下一份，共提交 N 份
+    scheduleTimeMs: 0, // 定时毫秒偏移（0-999）：叠加在 HH:MM:SS 之上，实现 0.1 秒级定时精度
     updateCheckUrl: 'https://raw.githubusercontent.com/shanhai-meng/tencent-form-helper/main/update.json' // 默认更新源（GitHub raw），可在面板覆盖
   };
 

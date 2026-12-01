@@ -45,11 +45,13 @@
   var SCHEDULE_GRACE_MS = 5 * 60 * 1000;
 
   function parseScheduleTime(timeStr) {
+    // 支持 HH:MM 与 HH:MM:SS（秒级定时）；旧配置只有 HH:MM，秒取 0
     var parts = String(timeStr || '').split(':');
     var h = parseInt(parts[0], 10) || 0;
     var m = parseInt(parts[1], 10) || 0;
+    var s = parseInt(parts[2], 10) || 0;
     var d = new Date();
-    d.setHours(h, m, 0, 0);
+    d.setHours(h, m, s, 0);
     return d;
   }
 
@@ -2150,9 +2152,11 @@
         // 定时开始（scheduleSkipWait：刷新续填那一轮已经到点，不再重复等待）
         if (options.scheduleEnabled && options.scheduleTime && !options.scheduleSkipWait) {
           var target = parseScheduleTime(options.scheduleTime);
+          var msOffset = Math.max(0, Math.min(999, parseInt(options.scheduleTimeMs, 10) || 0));
+          if (msOffset) target = new Date(target.getTime() + msOffset); // 0.1 秒级精度：HH:MM:SS + 毫秒偏移
           var now = new Date();
           var wait = target.getTime() - now.getTime();
-          var whenDesc = options.scheduleTime;
+          var whenDesc = options.scheduleTime + (msOffset ? ' + ' + msOffset + 'ms' : '');
           if (wait < 0) {
             if (wait > -SCHEDULE_GRACE_MS) {
               // 刚过点（含“到点刷新页面”后重新加载的耗时）：立即开始，不要顺延到次日
@@ -2163,15 +2167,19 @@
               whenDesc = '次日 ' + options.scheduleTime;
             }
           }
-          var waitMin = Math.max(1, Math.round(wait / 60000));
+          var waitDesc = wait >= 60000
+            ? '约 ' + Math.round(wait / 60000) + ' 分钟'
+            : wait >= 1000
+              ? '约 ' + Math.round(wait / 1000) + ' 秒'
+              : '约 ' + Math.max(100, wait) + ' 毫秒';
           this.log('info', '定时已生效：' + whenDesc + ' 自动开始填写' +
             (options.scheduleReload ? '（到点会先刷新页面，刷新后自动接着填）' : '') +
-            (wait > 0 ? '（还需等待约 ' + waitMin + ' 分钟，请保持本页打开）' : '（立即开始）'));
+            (wait > 0 ? '（还需等待' + waitDesc + '，请保持本页打开；毫秒级精度需页面保持前台）' : '（立即开始）'));
           // 小步等待并对照真实时钟：后台标签页的 timer 可能被浏览器节流，
-          // 一次长 sleep 可能拖到很晚才醒；每 2 秒核对一次到点即继续
+          // 一次长 sleep 可能拖到很晚才醒；每 100ms 核对一次，保证 0.1 秒级定时精度
           var schedDeadline = Date.now() + wait;
           while (Date.now() < schedDeadline) {
-            var schedStep = Math.max(100, Math.min(2000, schedDeadline - Date.now()));
+            var schedStep = Math.max(25, Math.min(100, schedDeadline - Date.now()));
             await sleep(schedStep, signal);
           }
           // 「到点先刷新页面」：刷新会销毁当前引擎实例，所以先把“待办”写进 sessionStorage，

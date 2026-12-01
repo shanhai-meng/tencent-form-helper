@@ -408,6 +408,21 @@ html, body {
   margin-top: 4px;
 }
 
+.ms-input {
+  width: 44px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  padding: 4px 4px;
+  color: var(--text-main);
+  font-size: 11px;
+  outline: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.ms-input::-webkit-inner-spin-button, .ms-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ms-input:focus { border-color: var(--primary-1); }
+
 .toggle {
   display: flex;
   align-items: center;
