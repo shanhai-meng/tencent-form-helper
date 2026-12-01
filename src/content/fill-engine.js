@@ -2154,17 +2154,26 @@
           var target = parseScheduleTime(options.scheduleTime);
           var msOffset = Math.max(0, Math.min(999, parseInt(options.scheduleTimeMs, 10) || 0));
           if (msOffset) target = new Date(target.getTime() + msOffset); // 0.1 秒级精度：HH:MM:SS + 毫秒偏移
+          // 毫秒级精度与「到点先刷新页面」互斥：刷新加载需数秒，到点后再刷新不可能毫秒级提交
+          if (msOffset && options.scheduleReload) {
+            options.scheduleReload = false;
+            this.log('warn', '已设置毫秒偏移（' + msOffset + 'ms），毫秒级精度与「到点先刷新页面」互斥：本次到点将直接填写（不刷新）。如需刷新请去掉毫秒偏移');
+          }
           var now = new Date();
           var wait = target.getTime() - now.getTime();
-          var whenDesc = options.scheduleTime + (msOffset ? ' + ' + msOffset + 'ms' : '');
+          var fmtTarget = function (d) {
+            var p = function (n, w) { var s = String(n); while (s.length < (w || 2)) s = '0' + s; return s; };
+            return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '.' + p(d.getMilliseconds(), 3);
+          };
+          var whenDesc = fmtTarget(target);
           if (wait < 0) {
             if (wait > -SCHEDULE_GRACE_MS) {
               // 刚过点（含“到点刷新页面”后重新加载的耗时）：立即开始，不要顺延到次日
               wait = 0;
-              whenDesc = options.scheduleTime + '（刚过，立即开始）';
+              whenDesc = fmtTarget(target) + '（刚过，立即开始）';
             } else {
               wait += 24 * 60 * 60 * 1000; // 当日时刻已过较久，顺延至次日同一时刻
-              whenDesc = '次日 ' + options.scheduleTime;
+              whenDesc = '次日 ' + fmtTarget(target);
             }
           }
           var waitDesc = wait >= 60000

@@ -653,6 +653,11 @@
     els.scheduleTime.disabled = !o.scheduleEnabled;
     o.scheduleTimeMs = Math.max(0, Math.min(999, parseInt(els.scheduleMs.value, 10) || 0));
     els.scheduleMs.disabled = !o.scheduleEnabled; // 定时关闭时毫秒偏移一并禁用
+    // 毫秒偏移与「到点先刷新」互斥：刷新加载需数秒，毫秒级提交必须到点直接填
+    if (o.scheduleTimeMs > 0 && o.scheduleReload) {
+      o.scheduleReload = false;
+      els.scheduleReload.checked = false;
+    }
     o.scheduleReload = els.scheduleReload.checked;
     els.scheduleReload.disabled = !o.scheduleEnabled; // 定时关闭时“到点刷新”一并禁用
     o.autoSubmit = els.autoSubmit.checked;

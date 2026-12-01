@@ -1,5 +1,5 @@
 {
-  "version": "1.1.5",
-  "notes": "新增：定时支持 0.1 秒级精度——时刻（HH:MM:SS）旁可叠加毫秒偏移（+ms），等待循环收紧到 100ms 步长；毫秒级精度需页面保持前台",
+  "version": "1.1.6",
+  "notes": "修复：毫秒偏移与「到点先刷新页面」互斥——设置毫秒偏移后到点直接填写（不再刷新，消除刷新导致的数秒延迟）；定时日志显示精确到毫秒的生效时刻，便于核对",
   "url": "https://github.com/shanhai-meng/tencent-form-helper/releases"
 }
