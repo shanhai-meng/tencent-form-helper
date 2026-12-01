@@ -1,5 +1,5 @@
 {
-  "version": "1.1.7",
-  "notes": "修复：定时到点引擎没运行——页面被 Chrome 冻结（挂后台/内存节省）时页面定时器完全暂停，现在到点等待期间也登记 background 兜底，引擎没醒则强制刷新页面立即续填",
+  "version": "1.1.8",
+  "notes": "修复：定时到点报「填写异常：Cannot read properties of undefined (reading 'emit')」导致到点不刷新、续填延迟十几秒（日志调用丢失上下文抛错，已兜住）",
   "url": "https://github.com/shanhai-meng/tencent-form-helper/releases"
 }

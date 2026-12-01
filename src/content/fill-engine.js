@@ -1241,7 +1241,9 @@
     }
     if (saved) {
       try { Engine.emit({ type: 'schedule-reload-armed', at: Date.now() }); } catch (e3) {}
-      if (logFn) logFn('info', '已登记刷新续填待办，正在刷新页面…');
+      // logFn 可能是脱离调用方 this 的方法引用（如 self.log）：直接调用会因 this.emit 抛错，
+      // 导致刷新流程中断（待办已写但页面不刷新，只能靠 background 兜底晚几秒拉起）
+      try { if (logFn) logFn('info', '已登记刷新续填待办，正在刷新页面…'); } catch (e6) {}
       setTimeout(function () {
         try { window.location.reload(); }
         catch (e4) { try { window.location.href = window.location.href; } catch (e5) {} }
