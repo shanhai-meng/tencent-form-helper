@@ -2187,6 +2187,13 @@
           // 小步等待并对照真实时钟：后台标签页的 timer 可能被浏览器节流，
           // 一次长 sleep 可能拖到很晚才醒；每 100ms 核对一次，保证 0.1 秒级定时精度
           var schedDeadline = Date.now() + wait;
+          // 到点兜底（无论是否勾「到点刷新」）：页面被 Chrome 冻结（挂后台/内存节省）时
+          // 页面定时器完全暂停、引擎到点醒不了。登记 background alarm（到点 +5s 后检查，
+          // background 实际在 +8s 触发）：本页没响应 = 引擎没醒 = 强制 reload，刷新后按
+          // 「刚过宽限窗口」立即续填。页面正常时 content 会应答“无待办”，alarm 不会动手。
+          if (wait > 0) {
+            try { this.emit({ type: 'schedule-reload-armed', at: Date.now() + wait + 5000 }); } catch (eArmed) {}
+          }
           while (Date.now() < schedDeadline) {
             var schedStep = Math.max(25, Math.min(100, schedDeadline - Date.now()));
             await sleep(schedStep, signal);
