@@ -2117,12 +2117,12 @@
 
     log: function (level, msg, detail) {
       var entry = { t: Date.now(), level: level, msg: msg, detail: detail || null };
-      this.emit({ type: 'log', entry: entry });
+      Engine.emit({ type: 'log', entry: entry }); // 用闭包引用而非 this：方法被当作引用传递（丢 this）也不会炸
     },
 
     setPhase: function (phase, detail) {
       this.phase = phase;
-      this.emit({ type: 'phase', phase: phase, detail: detail || {} });
+      Engine.emit({ type: 'phase', phase: phase, detail: detail || {} });
     },
 
     abort: function () {
@@ -2205,7 +2205,7 @@
           if (options.scheduleReload) {
             // 刷新后由新页面接着填，那一轮已经到点：options 里打 scheduleSkipWait 标记，
             // 避免新引擎重算定时被顺延到次日；同时登记 background 强制刷新兜底
-            var saved = armReloadAndRefresh(profile, options, self.log);
+            var saved = armReloadAndRefresh(profile, options, function (lv, m) { self.log(lv, m); });
             if (saved) {
               this.log('info', '定时时间到：按设置先刷新页面，刷新完成后自动开始填写');
               return; // 本实例到此为止，填写交给刷新后的页面
@@ -2305,7 +2305,7 @@
               nsCount.n++; nsCount.ts = Date.now();
               try { window.sessionStorage.setItem('tf_ns_refresh_count', JSON.stringify(nsCount)); } catch (eNs2) {}
               self.log('info', '收集显示未开始，但页面状态可能未自动更新，刷新页面拉取最新状态（第 ' + nsCount.n + ' 次）');
-              if (armReloadAndRefresh(profile, options, self.log)) return; // 刷新后续填交给新页面
+              if (armReloadAndRefresh(profile, options, function (lv, m) { self.log(lv, m); })) return; // 刷新后续填交给新页面
               // 待办写入失败（存储不可用）时退化为纯等待
             }
             if (nsw % 4 === 3) self.log('info', '收集尚未开始，已等待约 ' + ((nsw + 1) * 3) + ' 秒…');

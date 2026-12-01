@@ -1,5 +1,5 @@
 {
-  "version": "1.1.8",
-  "notes": "修复：定时到点报「填写异常：Cannot read properties of undefined (reading 'emit')」导致到点不刷新、续填延迟十几秒（日志调用丢失上下文抛错，已兜住）",
+  "version": "1.1.9",
+  "notes": "加固：引擎日志/状态上报改为闭包引用，彻底消除「方法引用丢失上下文」导致的到点刷新中断（配合 v1.1.8 修复）。注意：收到本更新后请务必在扩展管理页点「重新加载」或重启浏览器再测试",
   "url": "https://github.com/shanhai-meng/tencent-form-helper/releases"
 }
